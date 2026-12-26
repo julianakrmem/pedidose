@@ -22,8 +22,12 @@ Calculadora de doses pediátricas por peso. Você informa peso, idade e apresent
 - **Rastreabilidade:** as referências de cada fármaco aparecem logo abaixo do resultado.
 - **Prescrição formatada** no estilo de receita (via de uso, fármaco e concentração, quantidade em mL/gotas/comprimidos, mg, intervalo, condição de uso, diluição e duração), copiada com um toque.
 - **Indicação do dispositivo de medida:** seringa de 1, 3, 5, 10 ou 20 mL, conta-gotas ou espaçador.
+- **Busca e favoritos:** campo de busca por medicamento ou classe (sem precisar de acento) e estrela para favoritar os mais usados, que passam a aparecer primeiro.
+- **Histórico de cálculos recentes:** os últimos 8 cálculos ficam guardados só no aparelho, sem nome de paciente, e podem ser retomados com um toque. Dá para apagar quando quiser.
+- **Botão Limpar:** zera peso, idade e escolhas para o próximo paciente.
 - **Temas claro, escuro e alto contraste** (este com amarelo sobre preto, para pouca luz ou baixa visão); a escolha fica salva no navegador.
-- **PWA:** pode ser instalado no celular e funciona offline.
+- **PWA:** pode ser instalado no celular (ícones para Android e iPhone) e funciona offline.
+- **Acessibilidade:** resultado anunciado para leitor de tela, foco visível ao navegar pelo teclado e botões com estado pressionado.
 
 ## Arquitetura
 
