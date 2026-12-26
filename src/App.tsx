@@ -1,9 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DRUGS } from './data/drugs';
 import { allowedPresentations, calculate, fmt } from './domain/calculate';
 import { buildPrescription, formatAmount } from './domain/prescription';
 import { THEME_LABEL, useTheme, type ThemeChoice } from './theme';
 import type { Alert, CalcResult } from './domain/types';
+import {
+  clearHistory,
+  loadFavorites,
+  loadHistory,
+  normalize,
+  pushHistory,
+  saveFavorites,
+  type HistoryEntry,
+} from './preferences';
 
 const parseNumber = (raw: string) => (raw.trim() === '' ? undefined : Number(raw.replace(',', '.')));
 
@@ -16,10 +25,25 @@ export default function App() {
   const [regimenId, setRegimenId] = useState(DRUGS[0].regimens[0].id);
   const [presentationId, setPresentationId] = useState(DRUGS[0].presentations[0].id);
   const [mgPerKg, setMgPerKg] = useState<number | undefined>();
+  const [search, setSearch] = useState('');
+  const [favorites, setFavorites] = useState<string[]>(loadFavorites);
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
+  const weightInputRef = useRef<HTMLInputElement>(null);
 
   const drug = DRUGS.find((d) => d.id === drugId)!;
   const regimen = drug.regimens.find((r) => r.id === regimenId) ?? drug.regimens[0];
   const presentations = allowedPresentations(drug, regimen);
+
+  const visibleDrugs = useMemo(() => {
+    const term = normalize(search);
+    const matches = term
+      ? DRUGS.filter((d) => normalize(`${d.name} ${d.group}`).includes(term))
+      : DRUGS;
+    // Favoritos primeiro, mantendo a ordem original dentro de cada grupo.
+    return [...matches].sort(
+      (a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)),
+    );
+  }, [search, favorites]);
 
   const weightKg = parseNumber(weightRaw);
   const ageValue = parseNumber(ageRaw);
@@ -45,6 +69,63 @@ export default function App() {
     if (!allowed.some((p) => p.id === presentationId)) setPresentationId(allowed[0].id);
     setMgPerKg(undefined);
   }
+
+  function toggleFavorite(id: string) {
+    setFavorites((current) => {
+      const next = current.includes(id) ? current.filter((f) => f !== id) : [...current, id];
+      saveFavorites(next);
+      return next;
+    });
+  }
+
+  /** Zera o paciente e as escolhas, para o próximo cálculo começar limpo. */
+  function clearAll() {
+    setWeightRaw('');
+    setAgeRaw('');
+    setSearch('');
+    setMgPerKg(undefined);
+    selectDrug(DRUGS[0].id);
+    weightInputRef.current?.focus();
+  }
+
+  function restore(entry: HistoryEntry) {
+    const d = DRUGS.find((x) => x.id === entry.drugId);
+    if (!d) return;
+    setWeightRaw(entry.weightRaw);
+    setAgeRaw(entry.ageRaw);
+    setAgeUnit(entry.ageUnit);
+    setDrugId(d.id);
+    const r = d.regimens.find((x) => x.id === entry.regimenId) ?? d.regimens[0];
+    setRegimenId(r.id);
+    const allowed = allowedPresentations(d, r);
+    setPresentationId(
+      allowed.some((p) => p.id === entry.presentationId) ? entry.presentationId : allowed[0].id,
+    );
+    setMgPerKg(entry.mgPerKg);
+  }
+
+  // Registra o cálculo no histórico local depois de uma pausa na digitação,
+  // para não guardar cada tecla nem cada ajuste do slider.
+  useEffect(() => {
+    if (!result || result.blocked || !result.administration) return;
+    const summary = `${result.drug.name} · ${formatAmount(result.administration)} · ${result.scheduleText}`;
+    const timer = setTimeout(() => {
+      setHistory(
+        pushHistory({
+          at: Date.now(),
+          weightRaw,
+          ageRaw,
+          ageUnit,
+          drugId,
+          regimenId: regimen.id,
+          presentationId,
+          mgPerKg,
+          summary,
+        }),
+      );
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [result, weightRaw, ageRaw, ageUnit, drugId, regimen.id, presentationId, mgPerKg]);
 
   const [minKg, maxKg] = regimen.mgPerKgRange;
   const showSlider = minKg !== maxKg;
@@ -82,12 +163,25 @@ export default function App() {
 
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,26rem)]">
         <div className="space-y-6">
-          <Section step={1} title="Paciente">
+          <Section
+            step={1}
+            title="Paciente"
+            action={
+              <button
+                type="button"
+                onClick={clearAll}
+                className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted transition hover:border-teal/50 hover:text-ink"
+              >
+                Limpar
+              </button>
+            }
+          >
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="label">Peso</span>
                 <div className="field">
                   <input
+                    ref={weightInputRef}
                     inputMode="decimal"
                     placeholder="0,0"
                     value={weightRaw}
@@ -130,25 +224,81 @@ export default function App() {
           </Section>
 
           <Section step={2} title="Medicamento">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {DRUGS.map((d) => (
+            <div className="field mb-3">
+              <SearchIcon />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar medicamento ou classe…"
+                aria-label="Buscar medicamento"
+                className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted"
+              />
+              {search && (
                 <button
-                  key={d.id}
                   type="button"
-                  onClick={() => selectDrug(d.id)}
-                  className={`rounded-xl border px-3 py-2.5 text-left transition ${
-                    d.id === drugId
-                      ? 'border-teal bg-teal text-on-accent shadow-sm'
-                      : 'border-line bg-surface hover:border-teal/50'
-                  }`}
+                  onClick={() => setSearch('')}
+                  className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-muted hover:text-ink"
+                  aria-label="Limpar busca"
                 >
-                  <span className="block text-sm font-medium leading-snug">{d.name}</span>
-                  <span className={`block text-[11px] ${d.id === drugId ? 'text-on-accent/75' : 'text-muted'}`}>
-                    {d.group}
-                  </span>
+                  limpar
                 </button>
-              ))}
+              )}
             </div>
+
+            {visibleDrugs.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+                Nenhum medicamento encontrado para “{search}”.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {visibleDrugs.map((d) => {
+                  const favorite = favorites.includes(d.id);
+                  const selected = d.id === drugId;
+                  return (
+                    <div
+                      key={d.id}
+                      className={`relative rounded-xl border transition ${
+                        selected
+                          ? 'border-teal bg-teal text-on-accent shadow-sm'
+                          : 'border-line bg-surface hover:border-teal/50'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => selectDrug(d.id)}
+                        aria-pressed={selected}
+                        className="block w-full px-3 py-2.5 pr-8 text-left"
+                      >
+                        <span className="block text-sm font-medium leading-snug">{d.name}</span>
+                        <span className={`block text-[11px] ${selected ? 'text-on-accent/75' : 'text-muted'}`}>
+                          {d.group}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(d.id)}
+                        aria-pressed={favorite}
+                        aria-label={favorite ? `Desfavoritar ${d.name}` : `Favoritar ${d.name}`}
+                        title={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+                        className={`absolute right-1 top-1 grid size-7 place-items-center rounded-full text-base leading-none transition ${
+                          favorite
+                            ? 'text-amber-400'
+                            : selected
+                              ? 'text-on-accent/60 hover:text-on-accent'
+                              : 'text-line hover:text-amber-400'
+                        }`}
+                      >
+                        {favorite ? '★' : '☆'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {favorites.length > 0 && !search && (
+              <p className="mt-2 text-[11px] text-muted">★ favoritos aparecem primeiro.</p>
+            )}
           </Section>
 
           <Section step={3} title="Esquema e apresentação">
@@ -219,8 +369,49 @@ export default function App() {
           </Section>
         </div>
 
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <ResultCard result={result} unitLabel={unitLabel} />
+          {history.length > 0 && (
+            <section className="rounded-2xl border border-line bg-surface/60 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Cálculos recentes</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearHistory();
+                    setHistory([]);
+                  }}
+                  className="rounded-full px-2 py-0.5 text-xs font-medium text-muted hover:text-ink"
+                >
+                  apagar
+                </button>
+              </div>
+              <ul className="space-y-1.5">
+                {history.map((entry) => (
+                  <li key={entry.at}>
+                    <button
+                      type="button"
+                      onClick={() => restore(entry)}
+                      className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-teal/50"
+                    >
+                      <span className="block text-[13px] font-medium leading-snug">{entry.summary}</span>
+                      <span className="block text-[11px] text-muted">
+                        {entry.weightRaw} kg
+                        {entry.ageRaw && ` · ${entry.ageRaw} ${entry.ageUnit}`} ·{' '}
+                        {new Date(entry.at).toLocaleTimeString('pt-BR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Guardado só neste aparelho, sem nome de paciente. Toque para retomar o cálculo.
+              </p>
+            </section>
+          )}
         </aside>
       </main>
 
@@ -232,13 +423,26 @@ export default function App() {
   );
 }
 
-function Section({ step, title, children }: { step: number; title: string; children: ReactNode }) {
+function Section({
+  step,
+  title,
+  action,
+  children,
+}: {
+  step: number;
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="rounded-2xl border border-line bg-surface/60 p-4 sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-        <span className="grid size-5 place-items-center rounded-full bg-ink text-[11px] text-paper">{step}</span>
-        {title}
-      </h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <span className="grid size-5 place-items-center rounded-full bg-ink text-[11px] text-paper">{step}</span>
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -257,7 +461,10 @@ function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabe
   const { administration: adm } = result;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-ink/80 bg-surface shadow-[0_12px_32px_-16px_rgba(0,0,0,.45)]">
+    <div
+      aria-live="polite"
+      className="overflow-hidden rounded-2xl border border-ink/80 bg-surface shadow-[0_12px_32px_-16px_rgba(0,0,0,.45)]"
+    >
       <div className="flex items-center justify-between border-b border-dashed border-line px-5 py-3">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted">Resultado</span>
         <span className="text-xs text-muted">{result.drug.name}</span>
@@ -427,6 +634,22 @@ function ThemeIcon({ choice }: { choice: ThemeChoice }) {
     <svg {...common}>
       <rect x="2.5" y="4" width="15" height="10" rx="1.5" />
       <path d="M7 17h6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-4 shrink-0 text-muted"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      <circle cx="9" cy="9" r="5.5" />
+      <path d="m13.5 13.5 3.5 3.5" strokeLinecap="round" />
     </svg>
   );
 }

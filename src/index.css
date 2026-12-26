@@ -74,6 +74,13 @@
   outline-offset: 2px;
 }
 
+/* Foco visível ao navegar pelo teclado, em todos os temas. */
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 @layer components {
   .label {
     @apply mb-1.5 block text-xs font-semibold text-ink/80;
