@@ -69,14 +69,28 @@ describe('dipirona', () => {
     expect(codes(r)).toContain('age-contraindication');
   });
 
-  it('45 kg a 20 mg/kg → 36 gotas', () => {
+  it('45 kg na dose padrão de 15 mg/kg → 675 mg (27 gotas)', () => {
     const r = calculate({ drugId: 'dipirona', weightKg: 45, ageMonths: 144 });
-    expect(r.doseMg).toBe(900);
-    expect(r.administration).toMatchObject({ amount: 36, unit: 'gotas' });
+    expect(r.doseMg).toBe(675);
+    expect(r.administration).toMatchObject({ amount: 27, unit: 'gotas' });
   });
 
-  it('45 kg a 25 mg/kg é limitado a 1 g (40 gotas)', () => {
+  it('10 kg na dose padrão de 15 mg/kg → 150 mg (6 gotas), dentro da tabela da bula', () => {
+    const r = calculate({ drugId: 'dipirona', weightKg: 10, ageMonths: 24 });
+    expect(r.doseMg).toBe(150);
+    expect(r.administration).toMatchObject({ amount: 6, unit: 'gotas' });
+  });
+
+  it('45 kg a 25 mg/kg bate no teto diário de 80 mg/kg/dia: 900 mg por tomada', () => {
     const r = calculate({ drugId: 'dipirona', weightKg: 45, ageMonths: 144, mgPerKg: 25 });
+    expect(r.doseMg).toBe(900);
+    expect(r.administration?.amount).toBe(36);
+    expect(r.dailyDoseMg).toBe(3600);
+    expect(codes(r)).toContain('daily-per-kg-capped');
+  });
+
+  it('60 kg a 25 mg/kg é limitado a 1 g por tomada (40 gotas)', () => {
+    const r = calculate({ drugId: 'dipirona', weightKg: 60, ageMonths: 180, mgPerKg: 25 });
     expect(r.doseMg).toBe(1000);
     expect(r.administration?.amount).toBe(40);
     expect(codes(r)).toContain('dose-capped');
@@ -96,11 +110,18 @@ describe('ibuprofeno', () => {
     expect(codes(r)).toContain('age-unknown');
   });
 
-  it('45 kg é limitado a 400 mg (40 gotas de 100 mg/mL)', () => {
+  it('45 kg é limitado ao teto da bula: 200 mg por tomada (20 gotas de 100 mg/mL)', () => {
     const r = calculate({ drugId: 'ibuprofeno', weightKg: 45, ageMonths: 144, presentationId: 'gotas-100' });
-    expect(r.doseMg).toBe(400);
+    expect(r.doseMg).toBe(200);
+    expect(r.administration?.amount).toBe(20);
+    expect(r.dailyDoseMg).toBe(600);
+    expect(codes(r)).toContain('dose-capped');
+  });
+
+  it('20 kg a 10 mg/kg → 200 mg, exatamente no teto por tomada', () => {
+    const r = calculate({ drugId: 'ibuprofeno', weightKg: 20, ageMonths: 72, presentationId: 'gotas-50' });
+    expect(r.doseMg).toBe(200);
     expect(r.administration?.amount).toBe(40);
-    expect(r.dailyDoseMg).toBe(1200);
   });
 });
 
@@ -323,4 +344,16 @@ describe('invariante de segurança: nenhuma combinação ultrapassa os tetos', (
       }
     }
   }
+});
+
+
+describe('base científica', () => {
+  it('todo esquema tem a base científica da dose, exibida no resultado', () => {
+    for (const drug of DRUGS) {
+      for (const regimen of drug.regimens) {
+        expect(regimen.evidence.length, `${drug.id}/${regimen.id}`).toBeGreaterThan(40);
+      }
+      expect(drug.references.length, drug.id).toBeGreaterThan(0);
+    }
+  });
 });

@@ -55,6 +55,8 @@ export interface Regimen {
   adminNote?: string;
   /** Apresentações aceitas neste esquema (se omitido, todas). */
   presentationIds?: string[];
+  /** Base científica da dose, em uma frase, exibida junto do resultado. */
+  evidence: string;
   note?: string;
 }
 
