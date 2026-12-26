@@ -16,6 +16,20 @@ import {
 
 const parseNumber = (raw: string) => (raw.trim() === '' ? undefined : Number(raw.replace(',', '.')));
 
+/** Cor de cada classe, para reconhecer o grupo de relance na grade. */
+const GROUP_STYLE: Record<string, { chip: string; dot: string }> = {
+  'Analgésico / antitérmico': { chip: 'bg-coral-50 text-coral', dot: 'bg-coral' },
+  'AINE / antitérmico': { chip: 'bg-coral-50 text-coral', dot: 'bg-coral' },
+  'Antibiótico — betalactâmico': { chip: 'bg-sky-50 text-sky', dot: 'bg-sky' },
+  'Antibiótico — betalactâmico + inibidor': { chip: 'bg-sky-50 text-sky', dot: 'bg-sky' },
+  'Antibiótico — macrolídeo': { chip: 'bg-grape-50 text-grape', dot: 'bg-grape' },
+  'Corticoide oral': { chip: 'bg-sun-50 text-sun', dot: 'bg-sun' },
+  Corticoide: { chip: 'bg-sun-50 text-sun', dot: 'bg-sun' },
+  Antiemético: { chip: 'bg-mint-50 text-mint', dot: 'bg-mint' },
+  'Broncodilatador β2 de curta ação': { chip: 'bg-teal-50 text-teal', dot: 'bg-teal' },
+};
+const groupStyle = (group: string) => GROUP_STYLE[group] ?? { chip: 'bg-teal-50 text-teal', dot: 'bg-teal' };
+
 export default function App() {
   const { choice: theme, cycle: cycleTheme } = useTheme();
   const [weightRaw, setWeightRaw] = useState('');
@@ -138,8 +152,8 @@ export default function App() {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Logo />
           <div className="leading-tight">
-            <h1 className="font-semibold tracking-tight">PediDose</h1>
-            <p className="text-xs text-muted">Cálculo de doses pediátricas por peso</p>
+            <h1 className="text-lg font-bold tracking-tight">PediDose</h1>
+            <p className="text-xs text-muted">Dose certa para cada criança, pelo peso</p>
           </div>
           <span className="ml-auto hidden shrink-0 whitespace-nowrap rounded-full border border-warn-line bg-warn-bg px-2.5 py-1 text-[11px] font-medium text-warn sm:inline">
             Uso educacional
@@ -258,20 +272,30 @@ export default function App() {
                   return (
                     <div
                       key={d.id}
-                      className={`relative rounded-xl border transition ${
+                      className={`relative rounded-2xl border-2 transition active:scale-[.98] ${
                         selected
-                          ? 'border-teal bg-teal text-on-accent shadow-sm'
-                          : 'border-line bg-surface hover:border-teal/50'
+                          ? 'border-teal bg-teal text-on-accent shadow-[0_10px_24px_-12px_rgba(15,118,110,.8)]'
+                          : 'border-line bg-paper/50 hover:border-teal/60 hover:bg-surface'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => selectDrug(d.id)}
                         aria-pressed={selected}
-                        className="block w-full px-3 py-2.5 pr-8 text-left"
+                        className="block w-full px-3 py-3 pr-8 text-left"
                       >
-                        <span className="block text-sm font-medium leading-snug">{d.name}</span>
-                        <span className={`block text-[11px] ${selected ? 'text-on-accent/75' : 'text-muted'}`}>
+                        <span className="flex items-center gap-1.5 text-sm font-bold leading-snug">
+                          <span
+                            aria-hidden
+                            className={`size-2 shrink-0 rounded-full ${selected ? 'bg-on-accent' : groupStyle(d.group).dot}`}
+                          />
+                          {d.name}
+                        </span>
+                        <span
+                          className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold leading-tight ${
+                            selected ? 'bg-on-accent/20 text-on-accent' : groupStyle(d.group).chip
+                          }`}
+                        >
                           {d.group}
                         </span>
                       </button>
@@ -309,8 +333,8 @@ export default function App() {
                     key={r.id}
                     type="button"
                     onClick={() => selectRegimen(r.id)}
-                    className={`rounded-full border px-3 py-1.5 text-sm ${
-                      r.id === regimen.id ? 'border-ink bg-ink text-paper' : 'border-line bg-surface'
+                    className={`rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold transition active:scale-[.97] ${
+                      r.id === regimen.id ? 'border-teal bg-teal text-on-accent' : 'border-line bg-paper/50 hover:border-teal/60'
                     }`}
                   >
                     {r.label}
@@ -324,8 +348,8 @@ export default function App() {
               {presentations.map((p) => (
                 <label
                   key={p.id}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 ${
-                    p.id === presentationId ? 'border-teal bg-teal-50' : 'border-line bg-surface'
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-3.5 py-3 transition ${
+                    p.id === presentationId ? 'border-teal bg-teal-50' : 'border-line bg-paper/50 hover:border-teal/60'
                   }`}
                 >
                   <input
@@ -335,7 +359,7 @@ export default function App() {
                     onChange={() => setPresentationId(p.id)}
                     className="accent-teal"
                   />
-                  <span className="text-sm">{p.label}</span>
+                  <span className="text-sm font-medium">{p.label}</span>
                   {p.dropsPerMl && <span className="ml-auto text-xs text-muted">{p.dropsPerMl} gotas/mL</span>}
                 </label>
               ))}
@@ -372,7 +396,7 @@ export default function App() {
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <ResultCard result={result} unitLabel={unitLabel} />
           {history.length > 0 && (
-            <section className="rounded-2xl border border-line bg-surface/60 p-4">
+            <section className="surgir rounded-3xl border border-line bg-surface p-4 shadow-[0_10px_30px_-18px_rgba(34,48,60,.45)]">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Cálculos recentes</h2>
                 <button
@@ -392,7 +416,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => restore(entry)}
-                      className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-teal/50"
+                      className="w-full rounded-2xl border-2 border-line bg-paper/50 px-3.5 py-2.5 text-left transition hover:border-teal/60 active:scale-[.99]"
                     >
                       <span className="block text-[13px] font-medium leading-snug">{entry.summary}</span>
                       <span className="block text-[11px] text-muted">
@@ -435,10 +459,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface/60 p-4 sm:p-5">
+    <section className="surgir rounded-3xl border border-line bg-surface p-4 shadow-[0_10px_30px_-18px_rgba(34,48,60,.45)] sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <span className="grid size-5 place-items-center rounded-full bg-ink text-[11px] text-paper">{step}</span>
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <span className="grid size-6 place-items-center rounded-full bg-teal text-xs font-bold text-on-accent">{step}</span>
           {title}
         </h2>
         {action}
@@ -451,8 +475,9 @@ function Section({
 function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabel: string }) {
   if (!result) {
     return (
-      <div className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">
-        Informe o peso para calcular.
+      <div className="surgir rounded-3xl border-2 border-dashed border-line bg-surface/70 p-8 text-center text-sm text-muted">
+        <span aria-hidden className="mb-2 block text-3xl">🧒</span>
+        Informe o peso da criança para calcular a dose.
       </div>
     );
   }
@@ -463,11 +488,16 @@ function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabe
   return (
     <div
       aria-live="polite"
-      className="overflow-hidden rounded-2xl border border-ink/80 bg-surface shadow-[0_12px_32px_-16px_rgba(0,0,0,.45)]"
+      className="surgir overflow-hidden rounded-3xl border-2 border-teal/30 bg-surface shadow-[0_16px_40px_-20px_rgba(15,118,110,.55)]"
     >
+      <div aria-hidden className="h-2 bg-[linear-gradient(90deg,var(--color-coral),var(--color-sun),var(--color-mint),var(--color-sky),var(--color-grape))]" />
       <div className="flex items-center justify-between border-b border-dashed border-line px-5 py-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted">Resultado</span>
-        <span className="text-xs text-muted">{result.drug.name}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-teal">Resultado</span>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${groupStyle(result.drug.group).chip}`}
+        >
+          {result.drug.name}
+        </span>
       </div>
 
       {result.blocked || !adm ? (
@@ -477,7 +507,7 @@ function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabe
         </div>
       ) : (
         <div className="px-5 pt-5 pb-4">
-          <p className="text-5xl font-bold tracking-tight tabular-nums">{formatAmount(adm)}</p>
+          <p className="text-5xl font-extrabold tracking-tight tabular-nums text-teal">{formatAmount(adm)}</p>
           <p className="mt-1 text-base font-medium text-teal">{result.scheduleText}</p>
           {adm.device && (
             <p className="mt-1 text-xs text-muted">
@@ -486,7 +516,7 @@ function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabe
             </p>
           )}
 
-          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
+          <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
             <Stat label="Dose por tomada" value={`${fmt(result.deliveredDoseMg)} mg`} />
             <Stat label="Total diário" value={result.dailyDoseMg !== null ? `${fmt(result.dailyDoseMg)} mg` : '—'} />
             <Stat label="Base de cálculo" value={`${fmt(result.mgPerKgUsed, 3)} ${unitLabel}`} />
@@ -505,9 +535,12 @@ function ResultCard({ result, unitLabel }: { result: CalcResult | null; unitLabe
         </ul>
       )}
 
-      <div className="border-t border-dashed border-line bg-paper/60 px-5 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Referências</p>
-        <ul className="mt-1 text-xs leading-relaxed text-ink/80">
+      <div className="border-t border-dashed border-line bg-paper/60 px-5 py-3.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Base científica desta dose</p>
+        <p className="mt-1.5 rounded-2xl bg-teal-50 px-3.5 py-2.5 text-[13px] font-medium leading-snug text-ink">
+          {result.regimen.evidence}
+        </p>
+        <ul className="mt-2 space-y-0.5 text-xs leading-relaxed text-ink/80">
           {result.drug.references.map((ref) => (
             <li key={ref}>• {ref}</li>
           ))}
@@ -549,7 +582,7 @@ function PrescriptionBox(props: { text: string; header: string; item: string; in
   }
 
   return (
-    <div className="mt-4 rounded-xl border border-line bg-paper">
+    <div className="mt-4 overflow-hidden rounded-2xl border-2 border-dashed border-teal/40 bg-paper/70">
       <div className="px-4 pt-3 pb-3 text-[13px] leading-snug">
         <p className="text-[11px] font-bold tracking-wider text-muted">{props.header}</p>
         <p className="mt-1 font-semibold">{props.item}</p>
@@ -563,7 +596,7 @@ function PrescriptionBox(props: { text: string; header: string; item: string; in
       <button
         type="button"
         onClick={onCopy}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-b-xl bg-teal text-sm font-semibold text-on-accent transition active:scale-[.99]"
+        className="flex h-12 w-full items-center justify-center gap-2 bg-teal text-sm font-bold text-on-accent transition active:scale-[.99]"
         aria-live="polite"
       >
         <CopyIcon />
@@ -575,9 +608,9 @@ function PrescriptionBox(props: { text: string; header: string; item: string; in
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+    <div className="rounded-2xl bg-paper/70 px-3 py-2">
+      <dt className="text-[11px] font-semibold text-muted">{label}</dt>
+      <dd className="font-bold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -591,7 +624,7 @@ const ALERT_ICON: Record<Alert['level'], string> = { danger: '⛔', warning: '�
 
 function AlertItem({ alert }: { alert: Alert }) {
   return (
-    <li className={`flex gap-2 rounded-lg border px-3 py-2 text-[13px] leading-snug ${ALERT_STYLE[alert.level]}`}>
+    <li className={`flex gap-2 rounded-2xl border px-3.5 py-2.5 text-[13px] leading-snug ${ALERT_STYLE[alert.level]}`}>
       <span aria-hidden className="font-bold">{ALERT_ICON[alert.level]}</span>
       <span>{alert.message}</span>
     </li>
