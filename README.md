@@ -19,7 +19,7 @@ Calculadora de doses pediátricas por peso. Você informa peso, idade e apresent
   - **período neonatal (< 28 dias):** cálculo bloqueado, porque as posologias são outras; peso < 3 kg sem idade gera alerta;
   - **arredondamento prático:** gotas sempre inteiras; volume arredondado conforme a seringa indicada (1 mL → passo de 0,05 mL; 3 mL → 0,1 mL; 5–10 mL → 0,2 mL); meio comprimido apenas quando sulcado;
   - aviso quando o arredondamento altera a dose em mais de 10% ou quando o volume fica impraticável.
-- **Rastreabilidade:** as referências de cada fármaco aparecem logo abaixo do resultado.
+- **Base científica da dose:** logo abaixo do resultado, o app mostra de onde sai aquela dose — a bula brasileira, a diretriz ou o ensaio clínico — com as referências do fármaco.
 - **Prescrição formatada** no estilo de receita (via de uso, fármaco e concentração, quantidade em mL/gotas/comprimidos, mg, intervalo, condição de uso, diluição e duração), copiada com um toque.
 - **Indicação do dispositivo de medida:** seringa de 1, 3, 5, 10 ou 20 mL, conta-gotas ou espaçador.
 - **Busca e favoritos:** campo de busca por medicamento ou classe (sem precisar de acento) e estrela para favoritar os mais usados, que passam a aparecer primeiro.
@@ -105,7 +105,9 @@ Para ativar, vá em **Settings → Pages → Source: GitHub Actions**.
 
 ## Referências
 
-Cada fármaco lista suas fontes em `src/data/drugs.ts`. As principais são o Nelson Textbook of Pediatrics, as bulas ANVISA, a Sociedade Brasileira de Pediatria, a AAP (Otite Média Aguda, 2013), o GINA 2024 e o Cochrane (corticoide no crupe).
+Cada fármaco lista suas fontes em `src/data/drugs.ts`, e cada esquema traz o campo `evidence`: a base científica da dose, exibida junto do resultado. As principais fontes são as bulas brasileiras aprovadas pela ANVISA, a Sociedade Brasileira de Pediatria, a AAP (Otite Média Aguda, 2013), o IDSA/PIDS (pneumonia, 2011), o GINA (asma), a revisão Cochrane de glucocorticoides no crupe (Aregbesola et al., 2023) e o ensaio de ondansetrona na gastroenterite (Freedman et al., NEJM 2006).
+
+Em 26/12/2026, todas as doses, faixas, tetos e contraindicações foram conferidas contra essas fontes. Ajustes dessa conferência: dipirona com dose padrão de 15 mg/kg e teto diário de 80 mg/kg/dia; ibuprofeno com teto de 200 mg por tomada e 800 mg/dia abaixo de 12 anos, como na bula das gotas; prednisolona com o teto por idade do GINA; ondansetrona como dose única na gastroenterite.
 
 ## Licença
 
