@@ -1,5 +1,5 @@
 // Service worker mínimo: guarda o app em cache para funcionar offline.
-const CACHE = 'pedidose-v2';
+const CACHE = 'pedidose-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])));
