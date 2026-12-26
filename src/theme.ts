@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 export type ThemeChoice = 'auto' | 'light' | 'dark' | 'contrast';
 type Resolved = Exclude<ThemeChoice, 'auto'>;
 
-export const THEME_ORDER: ThemeChoice[] = ['auto', 'light', 'dark', 'contrast'];
+export const THEME_ORDER: ThemeChoice[] = ['light', 'dark', 'contrast', 'auto'];
 export const THEME_LABEL: Record<ThemeChoice, string> = {
   auto: 'Automático',
   light: 'Claro',
@@ -16,9 +16,11 @@ const KEY = 'pedidose-theme';
 function readStored(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return THEME_ORDER.includes(v as ThemeChoice) ? (v as ThemeChoice) : 'auto';
+    // O padrão é o tema claro, o visual pediátrico do app. O escuro e o alto
+    // contraste continuam no botão de tema, para plantão noturno e baixa visão.
+    return THEME_ORDER.includes(v as ThemeChoice) && v !== 'auto' ? (v as ThemeChoice) : 'light';
   } catch {
-    return 'auto';
+    return 'light';
   }
 }
 
